@@ -16,8 +16,9 @@ static uint8_t           rx_msg_buf[ARMOD_SBC_RX_BUF_SIZE];
 static volatile uint16_t rx_msg_len   = 0U;
 static volatile bool     rx_msg_ready = false;
 
-static volatile bool     tx_busy      = false;
-static uint32_t          last_rx_ms   = 0U;
+static volatile bool     tx_busy       = false;
+static bool              ever_received = false;
+static uint32_t          last_rx_ms    = 0U;
 
 static void start_rx_dma(void)
 {
@@ -35,12 +36,13 @@ static void start_rx_dma(void)
 
 void sbc_comms_init(UART_HandleTypeDef *huart, sbc_frame_cb_t rx_cb)
 {
-    sbc_uart     = huart;
-    frame_cb     = rx_cb;
-    rx_msg_len   = 0U;
-    rx_msg_ready = false;
-    tx_busy      = false;
-    last_rx_ms   = 0U;
+    sbc_uart      = huart;
+    frame_cb      = rx_cb;
+    rx_msg_len    = 0U;
+    rx_msg_ready  = false;
+    tx_busy       = false;
+    ever_received = false;
+    last_rx_ms    = 0U;
 
     sbc_parser_init(&rx_parser);
     start_rx_dma();
@@ -99,13 +101,24 @@ void sbc_comms_poll(void)
     {
         if (sbc_parser_feed(&rx_parser, rx_msg_buf[i], &frame))
         {
-            last_rx_ms = HAL_GetTick();
+            ever_received = true;
+            last_rx_ms    = HAL_GetTick();
             if (frame_cb != NULL)
             {
                 frame_cb(&frame);
             }
         }
     }
+}
+
+bool sbc_comms_is_connected(uint32_t timeout_ms)
+{
+    if (!ever_received)
+    {
+        return false;
+    }
+
+    return ((HAL_GetTick() - last_rx_ms) < timeout_ms);
 }
 
 uint32_t sbc_comms_last_rx_ms(void)
