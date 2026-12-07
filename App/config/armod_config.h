@@ -1,0 +1,12 @@
+#ifndef ARMOD_CONFIG_H
+#define ARMOD_CONFIG_H
+
+#include <stdint.h>
+
+/* Protocol version shared with armod-sbc */
+#define ARMOD_PROTOCOL_VERSION      1U
+
+/* Onboard Nucleo LD2 heartbeat blink period (ms) */
+#define ARMOD_HEARTBEAT_BLINK_MS    500U
+
+#endif /* ARMOD_CONFIG_H */
