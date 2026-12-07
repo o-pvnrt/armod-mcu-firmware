@@ -6,6 +6,9 @@
 /* Protocol version shared with armod-sbc */
 #define ARMOD_PROTOCOL_VERSION      1U
 
+/* Number of actuated joints: 4 left arm + 4 right arm + 2 neck */
+#define ARMOD_NUM_JOINTS            10U
+
 /* Onboard Nucleo LD2 heartbeat blink period (ms) */
 #define ARMOD_HEARTBEAT_BLINK_MS    500U
 

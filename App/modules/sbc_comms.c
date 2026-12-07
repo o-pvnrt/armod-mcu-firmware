@@ -4,6 +4,8 @@
 #include <string.h>
 
 static UART_HandleTypeDef *sbc_uart = NULL;
+static sbc_frame_cb_t      frame_cb = NULL;
+static sbc_parser_t        rx_parser;
 
 /* DMA buffers (must stay in static RAM, never on the stack) */
 static uint8_t rx_dma_buf[ARMOD_SBC_RX_BUF_SIZE];
@@ -15,7 +17,7 @@ static volatile uint16_t rx_msg_len   = 0U;
 static volatile bool     rx_msg_ready = false;
 
 static volatile bool     tx_busy      = false;
-static volatile uint32_t last_rx_ms   = 0U;
+static uint32_t          last_rx_ms   = 0U;
 
 static void start_rx_dma(void)
 {
@@ -31,14 +33,16 @@ static void start_rx_dma(void)
     }
 }
 
-void sbc_comms_init(UART_HandleTypeDef *huart)
+void sbc_comms_init(UART_HandleTypeDef *huart, sbc_frame_cb_t rx_cb)
 {
     sbc_uart     = huart;
+    frame_cb     = rx_cb;
     rx_msg_len   = 0U;
     rx_msg_ready = false;
     tx_busy      = false;
     last_rx_ms   = 0U;
 
+    sbc_parser_init(&rx_parser);
     start_rx_dma();
 }
 
@@ -66,6 +70,19 @@ bool sbc_comms_send(const uint8_t *data, uint16_t len)
     return true;
 }
 
+bool sbc_comms_send_frame(uint8_t msg_id, const void *payload, uint8_t len)
+{
+    uint8_t frame_buf[SBC_PROTO_MAX_FRAME_SIZE];
+    uint16_t frame_len = sbc_protocol_encode(msg_id, payload, len, frame_buf, sizeof(frame_buf));
+
+    if (frame_len == 0U)
+    {
+        return false;
+    }
+
+    return sbc_comms_send(frame_buf, frame_len);
+}
+
 void sbc_comms_poll(void)
 {
     if (!rx_msg_ready)
@@ -77,14 +94,28 @@ void sbc_comms_poll(void)
     uint16_t len = rx_msg_len;
     rx_msg_ready = false;
 
-    /* Step 2 smoke test: echo received burst back via DMA.
-     * In Step 3, this will feed bytes into sbc_protocol_parse(). */
-    (void)sbc_comms_send(rx_msg_buf, len);
+    sbc_frame_t frame;
+    for (uint16_t i = 0U; i < len; i++)
+    {
+        if (sbc_parser_feed(&rx_parser, rx_msg_buf[i], &frame))
+        {
+            last_rx_ms = HAL_GetTick();
+            if (frame_cb != NULL)
+            {
+                frame_cb(&frame);
+            }
+        }
+    }
 }
 
 uint32_t sbc_comms_last_rx_ms(void)
 {
     return last_rx_ms;
+}
+
+uint32_t sbc_comms_crc_errors(void)
+{
+    return rx_parser.crc_errors;
 }
 
 /* ---- HAL Interrupt Callbacks ---- */
@@ -101,7 +132,6 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
         memcpy(rx_msg_buf, rx_dma_buf, size);
         rx_msg_len   = size;
         rx_msg_ready = true;
-        last_rx_ms   = HAL_GetTick();
     }
 
     /* Immediately re-arm DMA for the next incoming burst */
