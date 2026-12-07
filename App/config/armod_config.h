@@ -9,4 +9,8 @@
 /* Onboard Nucleo LD2 heartbeat blink period (ms) */
 #define ARMOD_HEARTBEAT_BLINK_MS    500U
 
+/* SBC <-> MCU UART DMA buffer sizes (bytes) */
+#define ARMOD_SBC_RX_BUF_SIZE       128U
+#define ARMOD_SBC_TX_BUF_SIZE       128U
+
 #endif /* ARMOD_CONFIG_H */
