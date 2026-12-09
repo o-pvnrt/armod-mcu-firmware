@@ -1,3 +1,8 @@
+/**
+ * @file sbc_protocol.c
+ * @brief CRC-8 calculation, frame encoding, and byte-by-byte frame parser.
+ */
+
 #include "sbc_protocol.h"
 
 #include <string.h>

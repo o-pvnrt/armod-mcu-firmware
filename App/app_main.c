@@ -1,3 +1,8 @@
+/**
+ * @file app_main.c
+ * @brief Main ARMOD application loop, SBC command handling, and link watchdog.
+ */
+
 #include "app_main.h"
 #include "armod_config.h"
 #include "sbc_comms.h"
@@ -16,6 +21,12 @@ static uint8_t          fault_flags   = SBC_FAULT_SBC_TIMEOUT;
 static sbc_set_joints_t latest_joints = {0};
 static sbc_set_led_t    latest_led    = {0};
 
+/**
+ * @brief Puts the robot into a safe state when the SBC connection is lost.
+ *
+ * Clears the saved joint and LED commands. Later, this will also tell
+ * servo_ctrl to hold or relax the joints and led_ctrl to show a waiting pattern.
+ */
 static void enter_safe_state(void)
 {
     /* Stop/neutralize pending commands when SBC link drops.
@@ -25,6 +36,12 @@ static void enter_safe_state(void)
     memset(&latest_led, 0, sizeof(latest_led));
 }
 
+/**
+ * @brief Builds and sends a telemetry message back to the SBC.
+ *
+ * Sends current uptime, latest joint targets, battery info (placeholder
+ * values for now), and active fault flags.
+ */
 static void send_telemetry(void)
 {
     sbc_telemetry_t telem = {0};
@@ -37,6 +54,16 @@ static void send_telemetry(void)
     (void)sbc_comms_send_frame(SBC_MSG_TELEMETRY, &telem, (uint8_t)sizeof(telem));
 }
 
+/**
+ * @brief Handles each valid message received from the SBC.
+ *
+ * Clears the timeout fault flag and handles the message based on its ID:
+ * - Heartbeat: replies with protocol version and MCU uptime.
+ * - Set joints: saves the new joint targets and sends telemetry back.
+ * - Set LED: saves the new LED command and sends telemetry back.
+ *
+ * @param[in] frame Pointer to the received message frame.
+ */
 static void on_sbc_frame(const sbc_frame_t *frame)
 {
     /* Clear timeout fault immediately upon receiving a valid packet */

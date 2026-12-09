@@ -1,3 +1,8 @@
+/**
+ * @file sbc_comms.c
+ * @brief UART DMA receive, send, and error recovery for the SBC link.
+ */
+
 #include "sbc_comms.h"
 #include "armod_config.h"
 
@@ -20,6 +25,13 @@ static volatile bool     tx_busy       = false;
 static bool              ever_received = false;
 static uint32_t          last_rx_ms    = 0U;
 
+/**
+ * @brief Starts UART receive-to-idle DMA into the static RX buffer.
+ *
+ * Does nothing if @c sbc_uart is NULL. Disables the half-full DMA interrupt
+ * (`DMA_IT_HT`) so the callback only runs when a packet ends (idle line)
+ * or the buffer fills up.
+ */
 static void start_rx_dma(void)
 {
     if (sbc_uart == NULL)
@@ -133,6 +145,17 @@ uint32_t sbc_comms_crc_errors(void)
 
 /* ---- HAL Interrupt Callbacks ---- */
 
+/**
+ * @brief STM32 HAL interrupt callback called when a UART RX burst finishes.
+ *
+ * Runs on UART idle line or when the RX DMA buffer is full. If the event is
+ * for @c sbc_uart, @p size fits in @c rx_msg_buf, and the main loop is done
+ * with the previous data, copies the bytes over and sets @c rx_msg_ready
+ * (otherwise the burst is dropped). Always restarts RX DMA right away.
+ *
+ * @param[in] huart Pointer to the UART handle that caused the interrupt.
+ * @param[in] size  Number of bytes received in @c rx_dma_buf.
+ */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
 {
     if (huart != sbc_uart)
@@ -151,6 +174,13 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t size)
     start_rx_dma();
 }
 
+/**
+ * @brief STM32 HAL interrupt callback called when a UART DMA send finishes.
+ *
+ * Clears @c tx_busy for @c sbc_uart so the next sbc_comms_send() call can run.
+ *
+ * @param[in] huart Pointer to the UART handle that finished sending.
+ */
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart == sbc_uart)
@@ -159,6 +189,14 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
     }
 }
 
+/**
+ * @brief STM32 HAL interrupt callback called when a UART hardware error happens.
+ *
+ * Recovers from framing or overrun glitches (for example, when the Pi reboots)
+ * by clearing the overrun flag, clearing @c tx_busy, and restarting RX DMA.
+ *
+ * @param[in] huart Pointer to the UART handle that had an error.
+ */
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
     if (huart == sbc_uart)
