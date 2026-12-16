@@ -1,0 +1,56 @@
+# Doxyfile for ARMoD MCU Firmware (STM32F446RE)
+# Run `doxygen` from the armod-mcu root folder to update the wiki HTML docs.
+
+PROJECT_NAME           = "ARMoD MCU Firmware"
+PROJECT_NUMBER         = "v1.0"
+PROJECT_BRIEF          = "STM32F446RE firmware API reference (Pi comms, protocol, and ST3215 servos)"
+
+OUTPUT_DIRECTORY       = ../armod-wiki/doxygen/mcu
+CREATE_SUBDIRS         = NO
+OPTIMIZE_OUTPUT_FOR_C  = YES
+
+# Only document our application code in App/ plus README.md as the landing page
+INPUT                  = README.md App
+USE_MDFILE_AS_MAINPAGE = README.md
+FILE_PATTERNS          = *.c *.h *.md
+RECURSIVE              = YES
+
+# Show all documented items, including internal static helpers in .c files
+EXTRACT_ALL            = NO
+EXTRACT_STATIC         = YES
+HIDE_UNDOC_MEMBERS     = NO
+HIDE_UNDOC_CLASSES     = NO
+WARN_IF_UNDOCUMENTED   = NO
+WARN_NO_PARAMDOC       = NO
+
+# Keep file names clean and readable
+FULL_PATH_NAMES        = NO
+SORT_BRIEF_DOCS        = NO
+SORT_MEMBER_DOCS       = NO
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+STRIP_CODE_COMMENTS    = NO
+
+# HTML output styled to match ARMoD Wiki
+GENERATE_HTML          = YES
+HTML_OUTPUT            = .
+HTML_FILE_EXTENSION    = .html
+HTML_EXTRA_STYLESHEET  = ../armod-wiki/theme/doxygen-armod.css
+HTML_COLORSTYLE        = LIGHT
+HTML_DYNAMIC_SECTIONS  = YES
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+SEARCHENGINE           = YES
+
+# Strip GCC __attribute__((packed)) so Doxygen documents packed structs too
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = YES
+PREDEFINED             = "__attribute__(x)="
+
+# Disable unused outputs
+GENERATE_LATEX         = NO
+GENERATE_MAN           = NO
+GENERATE_RTF           = NO
+GENERATE_XML           = NO
+HAVE_DOT               = NO
